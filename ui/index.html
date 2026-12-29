@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>本地账号保险箱 — AccountVault</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <script>
+    window.__VAULT_TOKEN__ = "__VAULT_SESSION_TOKEN__";
+    if (window.location.search.includes("token=")) {
+      window.history.replaceState({}, document.title, "/");
+    }
+  </script>
+</head>
+<body>
+  <!-- Auth / Lock Overlay -->
+  <div id="auth-screen" class="auth-screen hidden">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <div class="brand-badge brand-badge-lg">A</div>
+        <div class="auth-brand-text">
+          <h1>本地账号保险箱</h1>
+          <p>纯本机离线加密 · AES-256-GCM · 绝不联网</p>
+        </div>
+      </div>
+
+      <div id="auth-notice" class="notice-banner hidden"></div>
+
+      <!-- First-run create vault form -->
+      <form id="create-vault-form" class="auth-form hidden" autocomplete="off">
+        <p class="auth-desc">首次使用，请设置一个「主密码」来加密您在本机保存的所有账号：</p>
+        <div class="field-group">
+          <label for="create-pwd">主密码</label>
+          <div class="input-with-action">
+            <input id="create-pwd" type="text" class="pwd-masked mono-input" placeholder="至少 4 位，建议 8 位以上" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+            <button type="button" class="icon-btn-inline" data-toggle-pwd="create-pwd" title="显示/隐藏密码">
+              <span class="eye-icon"></span>
+            </button>
+          </div>
+          <div class="strength-row">
+            <div class="strength-track"><div id="create-strength-bar" class="strength-fill"></div></div>
+            <span id="create-strength-label" class="strength-text">未输入</span>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="create-pwd-confirm">确认主密码</label>
+          <div class="input-with-action">
+            <input id="create-pwd-confirm" type="text" class="pwd-masked mono-input" placeholder="再次输入主密码" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+            <button type="button" class="icon-btn-inline" data-toggle-pwd="create-pwd-confirm" title="显示/隐藏密码">
+              <span class="eye-icon"></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="warning-box">
+          <strong>重要提醒：</strong>本软件 100% 离线运行，不会保存或上传您的主密码。请务必牢记主密码，忘记后将无法解密数据。
+        </div>
+
+        <div id="create-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">创建本地保险箱</button>
+      </form>
+
+      <!-- Returning unlock form -->
+      <form id="unlock-vault-form" class="auth-form hidden" autocomplete="off">
+        <p class="auth-desc">请输入主密码以解锁本机加密保险箱</p>
+        <div class="field-group">
+          <label for="unlock-pwd">主密码</label>
+          <div class="input-with-action">
+            <input id="unlock-pwd" type="text" class="pwd-masked mono-input" placeholder="输入主密码并按回车" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+            <button type="button" class="icon-btn-inline" data-toggle-pwd="unlock-pwd" title="显示/隐藏密码">
+              <span class="eye-icon"></span>
+            </button>
+          </div>
+        </div>
+        <div id="unlock-error" class="form-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-full">解锁保险箱</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Workspace Shell -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- Left Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="workspace-switcher" id="brand-home-btn" title="返回概览">
+          <div class="brand-badge">A</div>
+          <span class="workspace-name">本地账号保险箱</span>
+        </div>
+        <div class="sidebar-header-actions">
+          <button id="btn-quick-search" class="icon-btn" title="快速搜索 (Ctrl+K)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          </button>
+          <button id="btn-sidebar-lock" class="icon-btn" title="立即锁定 (Ctrl+L)">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-item active" data-nav="dashboard">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+          </span>
+          <span class="nav-label">概览</span>
+        </button>
+
+        <button class="nav-item" data-nav="all">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 8h10"/><path d="M7 12h10"/><path d="M7 16h6"/></svg>
+          </span>
+          <span class="nav-label">全部账号</span>
+          <span id="nav-count-all" class="nav-count">0</span>
+        </button>
+
+        <button class="nav-item" data-nav="favorites">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          </span>
+          <span class="nav-label">置顶收藏</span>
+          <span id="nav-count-fav" class="nav-count">0</span>
+        </button>
+
+        <button class="nav-item" data-nav="generator">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m21 2-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0 3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          </span>
+          <span class="nav-label">密码生成器</span>
+        </button>
+
+        <button class="nav-item" data-nav="settings">
+          <span class="nav-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+          </span>
+          <span class="nav-label">安全与备份</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <span>分类目录</span>
+          <span class="section-icon" title="按分类浏览">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </span>
+        </div>
+        <div id="sidebar-categories" class="category-list"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="theme-row">
+          <span class="theme-row-label">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+            外观主题
+          </span>
+          <div class="theme-segmented" role="group" aria-label="主题切换">
+            <button type="button" class="theme-opt" data-theme="light" title="浅色模式">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button type="button" class="theme-opt" data-theme="dark" title="深色模式">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+            </button>
+            <button type="button" class="theme-opt" data-theme="system" title="跟随系统">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="profile-row">
+          <div class="profile-avatar">本</div>
+          <div class="profile-meta">
+            <div class="profile-name">本机保险箱</div>
+            <div class="profile-sub">AES-256-GCM 离线</div>
+          </div>
+          <button id="btn-footer-lock" class="icon-btn" title="锁定保险箱">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      <!-- Slim Top Bar -->
+      <header class="topbar">
+        <div id="topbar-breadcrumb" class="breadcrumb">概览</div>
+        <div class="topbar-actions">
+          <button id="btn-top-add" class="btn btn-primary btn-sm">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            新建账号
+          </button>
+          <button id="btn-top-lock" class="btn btn-ghost btn-sm" title="立即锁定 (Ctrl+L)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            锁定
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Page Container -->
+      <div class="content-scroll">
+        <!-- VIEW 1: Dashboard -->
+        <section id="view-dashboard" class="page-view">
+          <div class="page-head">
+            <h1 class="page-title">账号概览</h1>
+            <p class="page-sub-strong">保险箱状态：<strong>纯本机离线加密（AES-256-GCM）</strong></p>
+            <p class="page-sub-muted">欢迎回来！以下是您本机已保存的账号总览与安全状态。</p>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-card" id="kpi-total-card">
+              <div class="kpi-top">
+                <span class="kpi-label">已存账号</span>
+                <div class="pastel-icon pastel-teal">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="7" rx="2" ry="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+                </div>
+              </div>
+              <div id="kpi-total" class="kpi-number">0</div>
+              <div id="kpi-total-sub" class="kpi-sub">0 个置顶收藏 · 0 个分类</div>
+            </div>
+
+            <div class="kpi-card" id="kpi-health-card">
+              <div class="kpi-top">
+                <span class="kpi-label">强密码账号</span>
+                <div class="pastel-icon pastel-rose">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                </div>
+              </div>
+              <div id="kpi-strong" class="kpi-number">0</div>
+              <div id="kpi-strong-sub" class="kpi-sub">0 个较弱密码需留意</div>
+            </div>
+
+            <div class="kpi-card" id="kpi-dormant-card">
+              <div class="kpi-top">
+                <span class="kpi-label">久未使用</span>
+                <div class="kpi-top-right">
+                  <span class="mini-pill">30天+</span>
+                  <div class="pastel-icon pastel-amber">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                  </div>
+                </div>
+              </div>
+              <div id="kpi-dormant" class="kpi-number">0</div>
+              <div id="kpi-dormant-sub" class="kpi-sub">随时可一键搜索找回</div>
+            </div>
+
+            <div class="kpi-card" id="kpi-backup-card">
+              <div class="kpi-top">
+                <span class="kpi-label">本地自动备份</span>
+                <div class="pastel-icon pastel-green">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/><path d="m9 12 2 2 4-4"/></svg>
+                </div>
+              </div>
+              <div id="kpi-backups" class="kpi-number">0</div>
+              <div id="kpi-backups-sub" class="kpi-sub">每次修改自动保留快照</div>
+            </div>
+          </div>
+
+          <div class="dashboard-panels">
+            <div class="panel-card">
+              <div class="panel-header">
+                <div class="panel-title-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>
+                  <h2>最近使用与更新</h2>
+                </div>
+                <p>您最近查看、复制或编辑过的账号</p>
+              </div>
+              <div id="dashboard-recent-list" class="activity-list"></div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-header">
+                <div class="panel-title-row">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                  <h2>久未使用的账号</h2>
+                </div>
+                <p>很久没登录，但已为您安全记下的账号</p>
+              </div>
+              <div id="dashboard-dormant-list" class="dormant-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 2: Accounts Vault (All / Favorites / Category) -->
+        <section id="view-accounts" class="page-view hidden">
+          <div class="accounts-toolbar">
+            <div class="search-pill">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              <input id="accounts-search" type="text" placeholder="搜索网站、账号、绑定手机、备注... (Ctrl+F)" autocomplete="off" />
+              <button id="btn-clear-search" class="clear-x hidden" title="清除搜索">✕</button>
+            </div>
+            <select id="accounts-sort" class="select-pill" aria-label="排序方式">
+              <option value="default">默认排序</option>
+              <option value="title">按名称 A-Z</option>
+              <option value="recent_used">最近使用</option>
+              <option value="least_used">最久未用</option>
+            </select>
+          </div>
+
+          <div class="vault-split">
+            <div class="vault-list-panel">
+              <div id="vault-list-header" class="vault-list-header">全部账号 (0)</div>
+              <div id="vault-list-items" class="vault-list-items"></div>
+            </div>
+
+            <div id="vault-detail-panel" class="vault-detail-panel"></div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: Password Generator -->
+        <section id="view-generator" class="page-view hidden">
+          <div class="page-head">
+            <h1 class="page-title">强密码生成器</h1>
+            <p class="page-sub-muted">使用系统密码学安全随机数生成器（CSPRNG）在本机即时生成高强度密码。</p>
+          </div>
+
+          <div class="generator-card">
+            <div class="gen-display-row">
+              <input id="gen-output" type="text" class="gen-output" readonly />
+              <button id="btn-gen-refresh" class="btn btn-secondary">重新生成</button>
+              <button id="btn-gen-copy" class="btn btn-primary">复制密码</button>
+            </div>
+            <div class="strength-row" style="margin-top: 10px;">
+              <div class="strength-track"><div id="gen-strength-bar" class="strength-fill"></div></div>
+              <span id="gen-strength-label" class="strength-text">极强</span>
+            </div>
+
+            <div class="gen-controls">
+              <div class="gen-slider-row">
+                <label for="gen-length">密码长度</label>
+                <span id="gen-length-val" class="gen-length-badge">16 位</span>
+              </div>
+              <input id="gen-length" type="range" min="8" max="48" value="16" class="range-slider" />
+
+              <div class="gen-options-grid">
+                <label class="toggle-item"><input type="checkbox" id="gen-upper" checked /> <span>包含大写字母 (A-Z)</span></label>
+                <label class="toggle-item"><input type="checkbox" id="gen-lower" checked /> <span>包含小写字母 (a-z)</span></label>
+                <label class="toggle-item"><input type="checkbox" id="gen-digits" checked /> <span>包含数字 (0-9)</span></label>
+                <label class="toggle-item"><input type="checkbox" id="gen-symbols" checked /> <span>包含特殊符号 (!@#$...)</span></label>
+                <label class="toggle-item"><input type="checkbox" id="gen-no-ambig" checked /> <span>排除易混淆字符 (O / 0 / I / l / 1)</span></label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 4: Settings & Backup -->
+        <section id="view-settings" class="page-view hidden">
+          <div class="page-head">
+            <h1 class="page-title">安全与备份</h1>
+            <p class="page-sub-muted">管理本机自动锁定策略、修改主密码、导出加密备份或导入浏览器密码表格。</p>
+          </div>
+
+          <div class="settings-grid">
+            <!-- Card 1: Auto Protection -->
+            <div class="panel-card">
+              <div class="panel-header">
+                <h2>自动保护策略</h2>
+                <p>离开电脑或复制密码后自动清理保护</p>
+              </div>
+              <div class="settings-form">
+                <div class="field-group">
+                  <label for="set-auto-lock">无操作自动锁定</label>
+                  <select id="set-auto-lock" class="select-full">
+                    <option value="3">3 分钟</option>
+                    <option value="5">5 分钟</option>
+                    <option value="10">10 分钟（推荐）</option>
+                    <option value="15">15 分钟</option>
+                    <option value="30">30 分钟</option>
+                    <option value="60">60 分钟</option>
+                    <option value="0">从不自动锁定</option>
+                  </select>
+                </div>
+                <div class="field-group">
+                  <label for="set-clip-clear">复制密码后自动清空剪贴板</label>
+                  <select id="set-clip-clear" class="select-full">
+                    <option value="10">10 秒</option>
+                    <option value="20">20 秒（推荐）</option>
+                    <option value="30">30 秒</option>
+                    <option value="60">60 秒</option>
+                    <option value="0">不自动清空</option>
+                  </select>
+                </div>
+                <button id="btn-save-settings" class="btn btn-primary">保存保护策略</button>
+              </div>
+            </div>
+
+            <!-- Card 2: Change Master Password -->
+            <div class="panel-card">
+              <div class="panel-header">
+                <h2>修改主密码</h2>
+                <p>使用新的随机盐值与密钥重新加密本地数据</p>
+              </div>
+              <form id="change-pwd-form" class="settings-form" autocomplete="off">
+                <div class="field-group">
+                  <label for="chg-old-pwd">当前主密码</label>
+                  <input id="chg-old-pwd" type="text" class="pwd-masked mono-input" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+                </div>
+                <div class="field-group">
+                  <label for="chg-new-pwd">新主密码</label>
+                  <input id="chg-new-pwd" type="text" class="pwd-masked mono-input" placeholder="至少 4 位，建议 8 位以上" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+                </div>
+                <div class="field-group">
+                  <label for="chg-confirm-pwd">确认新主密码</label>
+                  <input id="chg-confirm-pwd" type="text" class="pwd-masked mono-input" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+                </div>
+                <button type="submit" class="btn btn-secondary">更新主密码</button>
+              </form>
+            </div>
+
+            <!-- Card 3: Encrypted Backup -->
+            <div class="panel-card">
+              <div class="panel-header">
+                <h2>本地加密备份（推荐）</h2>
+                <p>每次修改都会在 data/backups/ 自动留存最近 12 份加密快照</p>
+              </div>
+              <div class="path-chip" id="settings-vault-path"></div>
+              <div class="btn-row-wrap">
+                <button id="btn-export-enc" class="btn btn-primary">导出加密备份 (.enc)</button>
+                <button id="btn-import-enc" class="btn btn-secondary">从加密备份合并恢复</button>
+                <button id="btn-fetch-all-icons" class="btn btn-secondary">批量获取网站图标</button>
+                <button id="btn-open-data-dir" class="btn btn-ghost">打开本机数据目录</button>
+                <input id="file-import-enc" type="file" accept=".enc" class="hidden" />
+              </div>
+            </div>
+
+            <!-- Card 4: CSV Import/Export -->
+            <div class="panel-card">
+              <div class="panel-header">
+                <h2>CSV 导入与导出</h2>
+                <p>支持导入 Chrome / Edge 导出的密码 CSV，也可导出为表格备份</p>
+              </div>
+              <p class="muted-note">提示：CSV 文件为明文未加密表格，导入或导出完成后请及时删除明文文件，日常备份请优先使用「加密备份」。</p>
+              <div class="btn-row-wrap">
+                <button id="btn-import-csv" class="btn btn-secondary">导入 CSV 表格</button>
+                <button id="btn-export-csv" class="btn btn-danger-soft">导出明文 CSV</button>
+                <input id="file-import-csv" type="file" accept=".csv" class="hidden" />
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add / Edit Account Modal -->
+  <div id="account-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h3 id="modal-title">新建账号</h3>
+        <button class="icon-btn" id="btn-close-account-modal">✕</button>
+      </div>
+      <form id="account-form" autocomplete="off">
+        <div class="modal-body">
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="f-title">网站 / 应用名称 *</label>
+              <input id="f-title" type="text" placeholder="例如：GitHub、某某政务网" required />
+            </div>
+            <div class="field-group">
+              <label for="f-category">分类</label>
+              <input id="f-category" list="category-datalist" placeholder="选择或输入自定义分类" />
+              <datalist id="category-datalist"></datalist>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="field-group">
+              <label for="f-username">账号 / 用户名 / 邮箱</label>
+              <div class="autocomplete-wrap">
+                <input id="f-username" type="text" placeholder="登录用户名、手机号或邮箱" autocomplete="off" spellcheck="false" />
+                <div id="f-username-suggest" class="autocomplete-menu hidden" role="listbox"></div>
+              </div>
+            </div>
+            <div class="field-group">
+              <label for="f-url">网址（可自动读取网站图标）</label>
+              <div class="input-with-action">
+                <input id="f-url" type="text" placeholder="https://..." autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn btn-secondary btn-xs" id="btn-form-fetch-icon" title="读取该网站的浏览器页签图标">获取图标</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="icon-preview-bar" id="f-icon-preview-bar">
+            <div id="f-icon-preview"></div>
+            <span id="f-icon-status" class="icon-preview-text">填写网址后可自动抓取网站图标；无图标时将显示账号名首字母</span>
+            <button type="button" class="btn btn-ghost btn-xs hidden" id="btn-form-clear-icon">恢复首字母</button>
+          </div>
+
+          <div class="field-group">
+            <label for="f-password">密码</label>
+            <div class="input-with-action">
+              <input id="f-password" type="text" class="pwd-masked mono-input" placeholder="输入或右侧一键生成强密码" autocomplete="off" spellcheck="false" data-lpignore="true" />
+              <button type="button" class="btn btn-ghost btn-xs" id="btn-form-toggle-pwd">显示</button>
+              <button type="button" class="btn btn-secondary btn-xs" id="btn-form-gen-pwd">随机生成</button>
+            </div>
+            <div class="strength-row">
+              <div class="strength-track"><div id="f-strength-bar" class="strength-fill"></div></div>
+              <span id="f-strength-label" class="strength-text">未输入</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label for="f-bind">绑定手机 / 邮箱 / 第三方登录方式</label>
+            <input id="f-bind" type="text" placeholder="例如：绑定 138xxxx、QQ邮箱、微信扫码登录（防久不用忘掉怎么登）" />
+          </div>
+
+          <div class="field-group">
+            <label for="f-notes">备注 / 密保问题 / 恢复码</label>
+            <textarea id="f-notes" rows="4" placeholder="记录密保答案、备用恢复码或其他需要记住的细节..."></textarea>
+          </div>
+
+          <label class="toggle-item">
+            <input type="checkbox" id="f-favorite" />
+            <span>⭐ 设为置顶收藏</span>
+          </label>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-account-modal">取消</button>
+          <button type="submit" class="btn btn-primary">保存账号</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Encrypted Backup Password Prompt Modal -->
+  <div id="backup-pwd-modal" class="modal-backdrop hidden">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>输入备份文件主密码</h3>
+        <button class="icon-btn" id="btn-close-backup-modal">✕</button>
+      </div>
+      <form id="backup-pwd-form" autocomplete="off">
+        <div class="modal-body">
+          <p class="auth-desc" style="margin-bottom: 12px;">请输入该加密备份文件对应的主密码以解密合并数据：</p>
+          <div class="field-group">
+            <label for="backup-pwd-input">备份主密码</label>
+            <input id="backup-pwd-input" type="text" class="pwd-masked mono-input" autocomplete="off" spellcheck="false" data-lpignore="true" required />
+          </div>
+          <div id="backup-pwd-error" class="form-error hidden"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" id="btn-cancel-backup-modal">取消</button>
+          <button type="submit" class="btn btn-primary">解密并合并</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Quick Command Search Palette (Ctrl+K) -->
+  <div id="quick-search-modal" class="modal-backdrop hidden">
+    <div class="cmd-palette">
+      <div class="cmd-input-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input id="cmd-search-input" type="text" placeholder="输入网站名、账号、手机号或备注快速找回..." autocomplete="off" />
+        <kbd>ESC</kbd>
+      </div>
+      <div id="cmd-results" class="cmd-results"></div>
+    </div>
+  </div>
+
+  <!-- Floating Toast Container -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

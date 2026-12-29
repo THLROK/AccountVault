@@ -1,0 +1,28 @@
+# Local vault data, backups, and isolated browser profile (NEVER commit!)
+data/
+*.enc
+*.csv
+*.bak
+
+# Python bytecode and virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# Logs and temporary files
+*.log
+*.tmp
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
